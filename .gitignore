@@ -1,0 +1,27 @@
+# Secrets et artefacts générés — ne JAMAIS versionner
+keys/
+out/
+logs/
+*.pem
+*.labsec
+*.sig
+*.sha256
+
+# Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Divers
+.env
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store
