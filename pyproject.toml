@@ -15,6 +15,8 @@ dependencies = ["cryptography>=42"]
 
 [project.optional-dependencies]
 dev = ["pytest>=7"]
+# Interface graphique (NiceGUI) et terminal enrichi (Rich) — optionnels.
+ui = ["nicegui>=3", "rich>=13"]
 
 [project.scripts]
 labsec = "labsecure.cli:main"

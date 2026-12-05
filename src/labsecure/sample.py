@@ -66,9 +66,14 @@ def build_sample_result(date: dt.date | None = None, dossier: str = "LAB-2026-00
     }
 
 
+def serialize_result(result: dict[str, Any]) -> bytes:
+    """Sérialise un résultat (JSON indenté, UTF-8, fins de ligne LF) : octets identiques partout."""
+    return (json.dumps(result, indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+
+
 def sample_bytes(date: dt.date | None = None) -> bytes:
-    """Le résultat fictif sérialisé (JSON indenté, UTF-8, fins de ligne LF)."""
-    return (json.dumps(build_sample_result(date), indent=2, ensure_ascii=False) + "\n").encode("utf-8")
+    """Le résultat fictif sérialisé."""
+    return serialize_result(build_sample_result(date))
 
 
 def write_sample(path: str | Path, date: dt.date | None = None) -> Path:

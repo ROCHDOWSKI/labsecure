@@ -38,10 +38,10 @@ def test_sample_and_hash(ws, capsys) -> None:
     assert run("sample", "-o", ws["doc"]) == EXIT_OK
     assert run("hash", ws["doc"], "--write") == EXIT_OK
     assert run("hash", "--check", str(ws["doc"]) + ".sha256") == EXIT_OK
-    assert "[VALIDE]" in capsys.readouterr().out
+    assert "VALIDE" in capsys.readouterr().out
     ws["doc"].write_bytes(ws["doc"].read_bytes().replace(b"1.02", b"2.10"))
     assert run("hash", "--check", str(ws["doc"]) + ".sha256") == EXIT_SECURITY
-    assert "[MODIFIÉ]" in capsys.readouterr().out
+    assert "MODIFIÉ" in capsys.readouterr().out
 
 
 def test_sign_and_verify(ws, capsys) -> None:
@@ -49,10 +49,10 @@ def test_sign_and_verify(ws, capsys) -> None:
     assert run("sign", ws["doc"], "--key", ws["lab_key"], "--audit", ws["audit"]) == EXIT_OK
     assert run("verify-sig", ws["doc"], "--cert", ws["lab_cert"], "--audit", ws["audit"], "--show-openssl") == EXIT_OK
     out = capsys.readouterr().out
-    assert "Signature valide" in out and "openssl dgst" in out
+    assert "Signature valide" in out and "openssl" in out
     assert run("verify-sig", ws["doc"], "--cert", ws["lab_pub"], "--no-audit") == EXIT_OK  # clé publique seule
     assert run("verify-sig", ws["doc"], "--cert", ws["other_cert"], "--audit", ws["audit"]) == EXIT_SECURITY
-    assert "[INVALIDE]" in capsys.readouterr().out
+    assert "INVALIDE" in capsys.readouterr().out
     assert run("audit-verify", ws["audit"]) == EXIT_OK
 
 
@@ -77,7 +77,7 @@ def test_seal_open_cycle(ws, capsys) -> None:
     assert (recu / "resultat.json").read_bytes() == ws["doc"].read_bytes()
     assert "Document reçu et vérifié" in capsys.readouterr().out
     assert run(*open_args) == EXIT_SECURITY  # rejeu
-    assert "[REJEU]" in capsys.readouterr().out
+    assert "REJEU" in capsys.readouterr().out
     assert run("audit-verify", ws["audit"]) == EXIT_OK
     events = ws["audit"].read_text(encoding="utf-8")
     assert '"seal"' in events and '"open"' in events and "ReplayError" in events

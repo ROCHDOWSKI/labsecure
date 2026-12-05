@@ -17,7 +17,8 @@
 | Anti-rejeu | Base locale des `doc_id` déjà reçus |
 | Traçabilité | Journal d'audit JSONL chaîné par hash |
 
-Seules dépendances : `cryptography` (PyCA) et `hashlib` (bibliothèque standard). Python 3.10+.
+Dépendance d'exécution unique : `cryptography` (PyCA), avec `hashlib` de la bibliothèque standard. Python 3.10+.
+Options : `[ui]` = interface graphique NiceGUI + terminal enrichi Rich ; `[dev]` = pytest.
 
 ---
 
@@ -28,7 +29,7 @@ Seules dépendances : `cryptography` (PyCA) et `hashlib` (bibliothèque standard
 ```powershell
 py -3 -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,ui]"     # ou ".[dev]" sans interface graphique
 labsec --help
 ```
 
@@ -42,7 +43,7 @@ labsec --help
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -e ".[dev]"
+python -m pip install -e ".[dev,ui]"     # ou ".[dev]" sans interface graphique
 labsec --help
 ```
 
@@ -75,12 +76,55 @@ python scripts/demo.py --pause    # attend « Entrée » entre chaque scénario 
 ### Tests
 
 ```bash
-python -m pytest            # 99 tests : unitaires + scénarios T1..T9 + OpenSSL + sha256sum
+python -m pytest            # unitaires + scénarios T1..T9 + OpenSSL + sha256sum + interface
 ```
+
+Avec `rich` installé, la CLI et la démo affichent des panneaux colorés, des spinners et un
+tableau-bilan final. `LABSEC_PLAIN=1` force l'affichage texte simple, qui est aussi celui utilisé sans `rich`.
 
 ---
 
-## 3. Commandes
+## 3. Interface graphique (NiceGUI)
+
+```bash
+python -m pip install -e ".[ui]"
+python app/main.py                      # ouvre http://localhost:8080
+```
+
+Direction visuelle « moniteur de paillasse » : le parcours du résultat est tracé comme un signal
+d'oscilloscope. Une seule page, de haut en bas :
+
+1. **Session** (en haut à droite) : saisissez un **mot de passe de démonstration** (8 caractères minimum).
+   Il chiffre les clés privées et reste **en mémoire** : il n'est jamais écrit sur disque ni en dur.
+2. **Transmission du résultat** : le bouton « Transmettre le résultat » génère les clés RSA-3072 au besoin,
+   puis allume une à une les étapes **Fichier → SHA-256 → Signature → Chiffrement → Transfert → Vérification**,
+   chacune avec sa valeur (empreinte, taille, durée mesurée). Les 7 contrôles du médecin s'affichent dessous.
+   « Vérifier une enveloppe reçue » importe un `.labsec` (produit par exemple par la ligne de commande).
+3. **Verdict plein écran** : bouclier vert **INTÈGRE & AUTHENTIQUE**, ou alerte rouge **DOCUMENT ALTÉRÉ**
+   (ou ÉMETTEUR NON FIABLE, REJEU DÉTECTÉ, DÉCHIFFREMENT IMPOSSIBLE) avec la raison exacte et le mécanisme.
+4. **Mode attaque** : T2 à T8, avec l'avant et l'après côte à côte et le contrôle qui bloque l'attaque ;
+   les caractères différents des deux SHA-256 sont surlignés (T2, T6, et T7 pour l'effet avalanche).
+5. **Journal d'audit** en timeline : vérification de la chaîne de hash et falsification d'une ligne (T9).
+
+**Conception :** l'interface ne contient **aucune cryptographie**. `app/main.py` n'affiche que des
+résultats. `app/services.py` appelle uniquement les fonctions du package (`seal`, `open_envelope`, `sign_file`,
+`verify_file`, `verify_sha256_file`, `verify_audit_log`…) et traduit chaque exception en verdict. Chaque
+session travaille dans un dossier temporaire, supprimé par « Réinitialiser » ou à la fermeture de l'onglet.
+Toutes les erreurs s'affichent en message clair, jamais en traceback. Les données importées sont échappées
+avant tout affichage HTML. La page est responsive, respecte `prefers-reduced-motion` et les contrastes AA.
+
+| Transmission | Verdict plein écran |
+|---|---|
+| ![Transmission](docs/01_transmission.png) | ![Verdict VALIDE](docs/02_verdict_valide.png) |
+| **Attaque T2 : glycémie modifiée** | **T7 : effet avalanche** |
+| ![Attaque T2](docs/04_attaque_t2.png) | ![Effet avalanche](docs/05_avalanche_t7.png) |
+
+Pour régénérer les captures (outil de développement, utilise Microsoft Edge) :
+`pip install playwright`, puis l'application lancée, `python scripts/capture_screenshots.py`.
+
+---
+
+## 4. Commandes
 
 Codes de sortie : **0** = OK, **2** = échec de sécurité (altération, signature, confiance,
 déchiffrement, rejeu, journal falsifié), **1** = autre erreur (fichier absent, mauvais mot de passe, usage).
@@ -118,7 +162,7 @@ Ces commandes sont testées automatiquement dans `tests/test_signing.py`.
 
 ---
 
-## 4. Schéma du flux
+## 5. Schéma du flux
 
 ```
  LABORATOIRE (émetteur)                                         MÉDECIN (destinataire)
@@ -188,13 +232,20 @@ src/labsecure/
   audit.py       journal JSONL chaîné par hash
   sample.py      résultat d'analyses fictif
   cli.py         commande `labsec` (argparse)
+  console.py     affichage terminal : Rich si installé, sinon texte ANSI
+app/
+  main.py           interface graphique NiceGUI (affichage uniquement) : python app/main.py
+  services.py       couche de service sans crypto : appels au package -> verdicts
+  theme.css         thème « moniteur de paillasse »
 tests/           pytest : un fichier par module + test_scenarios.py (T1..T9) + test_cli.py
-scripts/demo.py  démonstration de bout en bout
+                 + test_app_services.py + test_nicegui_app.py (simulation utilisateur, parcours complet)
+scripts/demo.py  démonstration de bout en bout (Rich)
+scripts/capture_screenshots.py  régénère docs/*.png
 ```
 
 ---
 
-## 5. Scénarios de test (T1 → T9)
+## 6. Scénarios de test (T1 → T9)
 
 | # | Scénario | Résultat attendu | Mécanisme qui protège |
 |---|---|---|---|
@@ -210,7 +261,7 @@ scripts/demo.py  démonstration de bout en bout
 
 ---
 
-## 6. Menaces → mécanismes → garanties
+## 7. Menaces → mécanismes → garanties
 
 | Menace | Mécanisme | Garantie obtenue |
 |---|---|---|
@@ -222,7 +273,7 @@ scripts/demo.py  démonstration de bout en bout
 | Modification de l'en-tête (nom, doc_id, algorithmes) | En-tête passé en AAD dans GCM **et** couvert par la signature ; liste d'algorithmes figée | Intégrité de l'en-tête, pas de rétrogradation |
 | Renvoi d'un ancien résultat valide | `doc_id` UUID + base anti-rejeu ; doc_id signé | **Fraîcheur / non-rejeu** |
 | Envoi au mauvais destinataire | Empreinte de la clé du destinataire dans l'en-tête ; RSA-OAEP | Seul le destinataire prévu peut lire |
-| Le labo nie avoir émis le résultat | Signature avec sa clé privée (lui seul la possède) | **Non-répudiation** (limitée, voir §7) |
+| Le labo nie avoir émis le résultat | Signature avec sa clé privée (lui seul la possède) | **Non-répudiation** (limitée, voir §8) |
 | Effacement des traces d'une attaque | Journal d'audit chaîné par hash + `audit-verify` | **Traçabilité / détection** |
 | Vol du fichier de clé privée | PEM PKCS#8 chiffré par mot de passe, droits 0600, jamais en dur | Protection au repos des clés |
 | Mesure du temps de comparaison | `hmac.compare_digest` | Pas de fuite par canal temporel |
@@ -230,7 +281,7 @@ scripts/demo.py  démonstration de bout en bout
 
 ---
 
-## 7. Garanties et limites
+## 8. Garanties et limites
 
 ### Ce qui est garanti (si les clés privées restent secrètes)
 - Seul le détenteur de la clé privée du médecin peut lire le résultat.
@@ -291,7 +342,7 @@ scripts/demo.py  démonstration de bout en bout
 
 ---
 
-## 8. Choix techniques expliqués (pour l'oral)
+## 9. Choix techniques expliqués (pour l'oral)
 
 - **Pourquoi hybride ?** RSA est lent et ne chiffre que quelques centaines d'octets. AES chiffre vite
   n'importe quelle taille. On chiffre donc les données en AES et seulement la clé AES en RSA.

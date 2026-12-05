@@ -16,10 +16,12 @@ __pycache__/
 build/
 dist/
 .pytest_cache/
+.nicegui/
 .coverage
 htmlcov/
 
 # Divers
+.claude/
 .env
 .idea/
 .vscode/
